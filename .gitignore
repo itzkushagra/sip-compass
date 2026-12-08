@@ -1,0 +1,7 @@
+.cache/
+__pycache__/
+*.pyc
+web/data/funds.json
+node_modules/
+.DS_Store
+Thumbs.db

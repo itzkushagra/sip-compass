@@ -1,0 +1,11 @@
+{
+  "name": "sip-compass",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs && python -m unittest discover -s pipeline",
+    "data": "python pipeline/build_data.py",
+    "sample": "python pipeline/make_sample_data.py",
+    "dev": "python -m http.server 8000 -d web"
+  }
+}

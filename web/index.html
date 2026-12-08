@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIP Compass: mutual fund SIP planner</title>
+<meta name="description" content="Data-driven SIP planning for Indian mutual funds: allocation, fund ranking, probabilistic projections and SIP portfolio review.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230f766e'/><path d='M16 6l4 10-4 10-4-10z' fill='white'/></svg>">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◈</span> SIP Compass</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="plan" class="active">Plan a SIP</button>
+    <button role="tab" data-tab="review">Review my SIPs</button>
+    <button role="tab" data-tab="explore">Explore funds</button>
+    <button role="tab" data-tab="method">Method &amp; limits</button>
+  </nav>
+  <div id="dataInfo" class="datainfo">Loading data…</div>
+</header>
+<div id="sampleBanner" class="banner" hidden>
+  Showing <b>synthetic demo data</b>, not real funds. Run <code>python pipeline/build_data.py</code> (or the GitHub Action) to load live AMFI data.
+</div>
+
+<main>
+<!-- ============================ PLAN ============================ -->
+<section id="tab-plan" class="tab active">
+  <form id="planForm" class="card form" autocomplete="off">
+    <label>Monthly SIP budget (₹)<input name="amount" type="number" min="100" step="100" value="10000" required></label>
+    <label><span>Investment horizon: <b id="yearsOut">10</b> years</span><input name="years" type="range" min="1" max="30" value="10"></label>
+    <fieldset class="seg"><legend>Risk appetite</legend>
+      <label><input type="radio" name="risk" value="conservative">Conservative</label>
+      <label><input type="radio" name="risk" value="moderate" checked>Moderate</label>
+      <label><input type="radio" name="risk" value="aggressive">Aggressive</label>
+    </fieldset>
+    <label>Yearly SIP step-up (%)<input name="stepUp" type="number" min="0" max="50" step="1" value="10"></label>
+    <label>Lump sum already invested (₹)<input name="lumpsum" type="number" min="0" step="1000" value="0"></label>
+    <label>Goal amount (₹, optional)<input name="goal" type="number" min="0" step="10000" placeholder="e.g. 2500000"></label>
+    <details class="adv"><summary>Advanced</summary>
+      <label class="chk"><input type="checkbox" name="elss"> Use ELSS for tax saving (old tax regime only)</label>
+      <label class="chk"><input type="checkbox" name="etf"> I have a demat account (use ETFs)</label>
+      <label>Return haircut vs history
+        <select name="haircut">
+          <option value="0">None: assume history repeats</option>
+          <option value="0.01" selected>1% a year (recommended)</option>
+          <option value="0.02">2% a year</option>
+          <option value="0.03">3% a year (pessimistic)</option>
+        </select>
+      </label>
+      <label>Inflation for "today's money" (%)<input name="inflation" type="number" min="0" max="15" step="0.5" value="6"></label>
+    </details>
+  </form>
+  <div id="planOut" class="results"></div>
+</section>
+
+<!-- ============================ REVIEW ============================ -->
+<section id="tab-review" class="tab">
+  <div class="card">
+    <h2>Your current SIPs</h2>
+    <p class="muted">Type a fund name and pick it from the list. Use the <i>Direct - Growth</i> plan; regular plans have the same portfolio.</p>
+    <datalist id="fundList"></datalist>
+    <div id="holdings"></div>
+    <div class="row">
+      <button type="button" id="addHolding" class="ghost">+ Add fund</button>
+    </div>
+    <div class="grid3">
+      <label>Years you will keep investing<input id="rvYears" type="number" min="1" max="30" value="10"></label>
+      <label>Risk appetite
+        <select id="rvRisk"><option value="conservative">Conservative</option><option value="moderate" selected>Moderate</option><option value="aggressive">Aggressive</option></select>
+      </label>
+      <label>Yearly step-up (%)<input id="rvStep" type="number" min="0" max="50" value="0"></label>
+    </div>
+    <button type="button" id="runReview" class="primary">Analyse my plan</button>
+  </div>
+  <div id="reviewOut" class="results"></div>
+</section>
+
+<!-- ============================ EXPLORE ============================ -->
+<section id="tab-explore" class="tab">
+  <div class="card">
+    <div class="row wrap">
+      <label>Category <select id="exCat"></select></label>
+      <label>Search <input id="exSearch" type="search" placeholder="fund or AMC name"></label>
+      <label class="chk"><input id="exRated" type="checkbox" checked> Rated funds only (3+ yrs)</label>
+    </div>
+    <div id="exploreOut" class="tablewrap"></div>
+  </div>
+</section>
+
+<!-- ============================ METHOD ============================ -->
+<section id="tab-method" class="tab">
+  <article class="card prose">
+    <h2>How SIP Compass works</h2>
+    <h3>Data</h3>
+    <p>Every day the pipeline downloads AMFI's official NAV file (all schemes and their SEBI categories) and up to 11 years of NAV history per scheme from <a href="https://www.mfapi.in" target="_blank" rel="noopener">mfapi.in</a>. Only <b>Direct - Growth</b> plans of diversified categories are tracked. Sectoral/thematic funds are excluded on purpose. NAVs are already net of expense ratio, so every return shown is what an investor actually got.</p>
+    <h3>Fund score (0-100, within its category)</h3>
+    <ul>
+      <li><b>Equity &amp; hybrid:</b> median rolling 3-year return (25%), % of rolling windows beating the category median (20%), Sortino ratio (20%), max drawdown (15%), 5-year SIP XIRR (20%).</li>
+      <li><b>Debt:</b> median rolling 3-year return (30%), Sortino (25%), max drawdown (25%), low volatility (20%).</li>
+      <li>Funds with under 3 years of history are not rated. Funds with 3-5 years get a small evidence penalty.</li>
+    </ul>
+    <p>Rolling returns and consistency count for more than point-to-point returns, because the "best 3-year return" table on most websites mostly rewards whoever got lucky at the last turning point.</p>
+    <h3>Allocation</h3>
+    <p>The horizon and risk appetite set the equity/hybrid/debt/gold mix. Shorter goals hold more debt, because equity can lose 30-40% in a year. The equity sleeve uses a low-cost index fund plus an active flexi-cap, and adds mid/small caps only for horizons of 7+ years. Small sleeves are merged so that every fund gets at least the ₹500 minimum SIP, and fund houses are diversified.</p>
+    <h3>Projection: why it's a range, not a number</h3>
+    <p>No model can predict market returns with 90-100% accuracy, and anyone who claims to is selling something. SIP Compass instead resamples the portfolio's <i>actual</i> historical monthly returns in 12-month blocks (stationary block bootstrap, 4,000 paths). This keeps real crashes, recoveries and momentum in the data. The result is an honest distribution:</p>
+    <ul>
+      <li><b>Median:</b> half of the scenarios end above it, half below.</li>
+      <li><b>80% range (P10-P90):</b> 8 of 10 scenarios land inside it. This band is the "high-confidence" figure.</li>
+      <li><b>Probability</b> of reaching your goal, of beating a 7% FD, and of ending below what you invested.</li>
+    </ul>
+    <p>A <b>return haircut</b> (1%/yr by default) is applied because the last decade was a strong one for Indian equities and fund outperformance tends to fade. The <b>historical backtest</b> shows what the same SIP returned over every real window of your horizon that the data covers.</p>
+    <h3>Comparing plans</h3>
+    <p>When you compare your current SIPs with a proposal, both are simulated on the <i>same</i> resampled market paths. "Wins in 78% of scenarios" therefore means the proposal ended higher in 78% of identical market conditions, which is a stronger test than comparing two averages.</p>
+    <h3>Limits</h3>
+    <ul>
+      <li>Past performance does not guarantee future results. Fund managers change, AUMs balloon, and strategies stop working.</li>
+      <li>Expense ratio, AUM, portfolio holdings, manager tenure and exit loads are not in the free data feed yet. Check them on the AMC factsheet before investing.</li>
+      <li>Taxes are not deducted from projections. Equity gains above ₹1.25 lakh/yr are taxed at 12.5% (held over 1 yr) and 20% short term, as of FY 2025-26 rules. Debt fund gains are taxed at your slab rate.</li>
+      <li>Switching an existing holding means redeeming, which can trigger exit load and capital-gains tax. It's usually better to <b>stop the SIP in a laggard and start the new one</b>, and leave old units invested unless the fund is genuinely broken.</li>
+    </ul>
+    <p class="disclaimer">SIP Compass is an educational analysis tool, not investment advice. It is not registered with SEBI as an investment adviser. Mutual fund investments are subject to market risks. Read all scheme-related documents carefully.</p>
+  </article>
+</section>
+</main>
+<footer>Data: AMFI &amp; mfapi.in · <span id="footDate"></span> · Not investment advice</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
