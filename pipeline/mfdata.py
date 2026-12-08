@@ -136,7 +136,10 @@ def parse_amfi_navall(text: str) -> list[dict]:
     Format: a header line, then blocks of
         Open Ended Schemes(Equity Scheme - Large Cap Fund)
         <AMC name>
-        code;isin_growth;isin_reinv;name;nav;dd-Mon-yyyy
+        code;isin_growth;isin_reinv;name;nav;dd-Mon-yyyy                 (old, 6 columns)
+        code;isin_growth;isin_reinv;name;plan;option;nav;dd-Mon-yyyy     (new, 8 columns, late 2026)
+    Plan/option are folded into the name ("X Fund - Direct Plan - Growth Option") so the
+    rest of the pipeline works the same for both layouts.
     """
     out = []
     category = ""
@@ -156,14 +159,18 @@ def parse_amfi_navall(text: str) -> list[dict]:
         if len(parts) < 6 or not parts[0].isdigit():
             continue
         try:
-            nav = float(parts[4])
-            d = datetime.strptime(parts[5], "%d-%b-%Y").date()
+            nav = float(parts[-2])
+            d = datetime.strptime(parts[-1], "%d-%b-%Y").date()
         except ValueError:
             continue
+        name = parts[3]
+        for extra in parts[4:-2]:  # plan / option columns in the new layout
+            if extra and extra != "-" and extra.lower() not in name.lower():
+                name += f" - {extra}"
         out.append({
             "code": int(parts[0]),
             "isin": parts[1] if parts[1] not in ("-", "") else None,
-            "name": norm(parts[3]),
+            "name": norm(name),
             "nav": nav,
             "date": d,
             "amfi_category": category,

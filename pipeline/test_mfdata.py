@@ -51,6 +51,22 @@ class Parse(unittest.TestCase):
                 and m.is_direct_growth(r["name"], m.map_category(r["amfi_category"], r["name"]))]
         self.assertEqual(kept, [(120465, "large_cap"), (120716, "index_equity"), (150000, "debt_index")])
 
+    def test_navall_new_layout(self):
+        txt = ("Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date\n \n"
+               "Open Ended Schemes(Equity Scheme - Large Cap Fund)\n \nAxis Mutual Fund\n \n"
+               "120465;INF846K01DP8;-;Axis Large Cap Fund;Direct Plan;Growth Option;65.43;08-Dec-2026\n"
+               "120466;-;INF846K01DQ6;Axis Large Cap Fund;Direct Plan;IDCW Option;20.11;08-Dec-2026\n"
+               "112277;INF846K01164;-;Axis Large Cap Fund;Regular Plan;Growth Option;55.1;08-Dec-2026\n"
+               "\nOpen Ended Schemes(Other Scheme - Other  ETFs)\n \nNippon India Mutual Fund\n \n"
+               "140000;INF204K01XX0;-;Nippon India ETF Nifty 50 BeES;-;-;280.5;08-Dec-2026\n")
+        rows = m.parse_amfi_navall(txt)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0]["name"], "Axis Large Cap Fund - Direct Plan - Growth Option")
+        self.assertEqual(rows[0]["nav"], 65.43)
+        kept = [r["code"] for r in rows
+                if (k := m.map_category(r["amfi_category"], r["name"])) and m.is_direct_growth(r["name"], k)]
+        self.assertEqual(kept, [120465, 140000])
+
     def test_mfapi(self):
         s = m.parse_mfapi_series([{"date": "02-01-2024", "nav": "11"}, {"date": "01-01-2024", "nav": "10"},
                                   {"date": "03-01-2024", "nav": "bad"}])
